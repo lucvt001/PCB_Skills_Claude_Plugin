@@ -10,7 +10,7 @@
 
 ## Routing
 
-- Short, wide connections from the caps to the pins and to GND.
+- Short, wide connections from the caps to the pins; cap and regulator GND pads join the GND pour (not routed).
 - Tab/thermal pad: copper area and vias for the computed P (`thermal-power-parts.md`).
 
 ## Verify

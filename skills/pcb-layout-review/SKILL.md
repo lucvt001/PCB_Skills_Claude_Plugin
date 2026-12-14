@@ -63,7 +63,7 @@ Each category file has **Read when**, **Placement**, **Routing**, **Verify** sec
 | [ethernet.md](references/rules/ethernet.md) | PHY, magnetics, RJ45 |
 | [can-rs485.md](references/rules/can-rs485.md) | CAN, RS-485/422 transceiver, bus termination |
 | [digital-buses.md](references/rules/digital-buses.md) | I2C, SPI, UART, QSPI/SDIO, parallel/memory buses |
-| [analog-and-adc.md](references/rules/analog-and-adc.md) | op-amps, ADC inputs, references, sensor front-ends |
+| [analog-and-adc.md](references/rules/analog-and-adc.md) | op-amps, ADC inputs, references, sensor front-ends, IMON/IS current-sense outputs |
 | [modules-rf-and-antennas.md](references/rules/modules-rf-and-antennas.md) | radio modules, castellated/LGA modules, antennas, RF feeds |
 | [connectors.md](references/rules/connectors.md) | any connector; switches/LEDs/buttons at the board edge |
 | [dense-connectors-and-board-stacks.md](references/rules/dense-connectors-and-board-stacks.md) | card-edge, board-to-board, sockets, daughtercards, dense fanout |

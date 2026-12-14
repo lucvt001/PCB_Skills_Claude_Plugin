@@ -15,6 +15,7 @@
 3. **No automatic review:** no reviewer agent unless the user asks; skip `/adversarial-review` steps until then.
 4. **2D only:** inspect 2D plots of both sides; no 3D or height analysis unless asked. For a part known to be tall near a lid or wall, ask the user to check their mechanical CAD.
 5. **DRC passing is necessary, not sufficient.** Zero unrouted pads is not a release gate (see section 7).
+6. **Nothing is final until the user says so.** Treat both the schematic and the current placement as **changeable** for efficient routing, including placement the user already approved. Keep looking for inefficiency: long or crossing routes, extra vias, parts facing the wrong way, MCU pin assignments, gate/channel/connector-pin choices, or schematic connections that force a detour. **Propose** each change to the user (what changes, why, the expected gain in length/vias/crossings) and apply it only after they agree. Schematic changes also follow the schematic skills' per-edit cleanup and humanization rules.
 
 ## 3. Establish truth before changing anything
 
@@ -28,13 +29,13 @@
 **Architecture drives placement**, not reference-number order or one global wire-length score.
 
 - Place from the humanized architecture: connector pin order along functional corridors; protection → translation → processing → memory → outputs along real signal flow, without needless backtracking. Ownership/reset controls direct.
-- Freeze placement from architecture and physical connector pin order *before* optimizing wire length or launching an autorouter.
+- Set a first placement from architecture and physical connector pin order *before* optimizing wire length or launching an autorouter. It stays changeable (section 2, rule 6).
 - Support parts sit at their function (regulator loops, crystals, feedback, ESD, terminations, pulls, reset/boot, current sense). The *how* is in each block's category file.
 - Place the bring-up plan's test pads, strap pads, and rail-isolation links during placement, not after routing.
 
 **Decoupling (every IC):**
 
-- Order along the current path: **supply pin → capacitor → via to GND plane**; smallest capacitor closest to the pin; its GND via right at its pad, not shared through a long trace.
+- Order along the current path: **supply pin → capacitor → GND**; smallest capacitor closest to the pin. The capacitor's GND pad joins the GND pour directly, never by a trace to a via (`board-defaults.md` section 6); keep the pour's access to it open and put a stitching via in the pour close to it.
 - One small cap (typically 100 nF) per supply pin/pair, same side as the IC where possible; bulk (e.g. 4.7-10 uF) per rail near the IC group, at rail entries, and where load steps occur.
 - No via between pin and capacitor unless the capacitor sits directly under the pin on the other side.
 - Two vias per capacitor pad on fast or high-current rails.
@@ -57,23 +58,33 @@ Zero courtyard overlaps can still be unroutable. Before routing:
 
 - Sweep free spans between parts; count those at least **via pad + 2 x clearance** wide (not track + clearance). Report the via-capable fraction.
 - List every part with **no** via-lane side; fix by moving parts, not by hoping the router copes.
-- Every power and GND pad of dense ICs, modules, and connectors has a legal escape (details in `rules/fine-pitch-ics-and-fanout.md` / `rules/dense-connectors-and-board-stacks.md`).
+- Every power and GND pad of dense ICs, modules, and connectors has a legal escape; for a GND pad that means room for the pour to reach it (details in `rules/fine-pitch-ics-and-fanout.md` / `rules/dense-connectors-and-board-stacks.md`).
 - Route shared spines and scarce corridors first; reserve power fanout capacity before dense signals. Late common-bus routing strands endpoints.
 - A placer/router failure is a fact about the search: before calling a placement impossible, state which parts were held fixed and why. "No legal site" is not an answer while neighbours can move.
+
+### Complex areas: section by section, then iterate
+
+For complex routing (e.g. fanout from an MCU) or placement with many possible solutions:
+
+1. **Don't start with an optimisation.** No global optimiser, autorouter, or whole-board score as the first move.
+2. **Section by section** (or sheet by sheet): place, route, and optimise one section before moving to the next.
+3. **Earlier sections can change.** When a later section struggles because of an earlier one, modify the earlier one (its routing directly; placement or schematic changes are proposed per section 2, rule 6).
+4. **Iterate** until every route is acceptably short and uses few vias: aim for **at most 2 vias per trace**.
 
 ## 6. Routing (all boards)
 
 - **Layer count** is justified by bus density, channels, return paths, RF, controlled interfaces, current, size, cost; the starting point is in `board-defaults.md`. A solid reference plane usually beats a low-current power plane.
 - **Return paths:** never route a fast, sensitive, or controlled signal across a split or void in its reference plane. At every layer change of such a signal put a GND via within ~1-2 mm of the signal via. Where the via sits in a pour, the pour-edge pairing in `board-defaults.md` section 5 applies instead.
 - Keep critical controls short; control via counts and layer changes where they matter; no forbidden stubs; no meanders unless a timing budget needs them.
-- Trace width follows the ladder in `board-defaults.md` section 3 (0.762 → 0.508 → 0.254 mm); never 90° bends. Spacing comes from the template's JLCPCB rules. Never treat different power nets as one category in collision checks.
+- **GND pads are never routed**: the GND pour connects them; before the pour exists they stay unrouted (`board-defaults.md` section 6).
+- Trace width per `board-defaults.md` section 3: **signal traces keep one width end to end, never necked**; only power-carrying traces use the width ladder (0.762 → 0.508 → 0.254 mm) and neck into pads. Never 90° bends. Spacing comes from the template's JLCPCB rules. Never treat different power nets as one category in collision checks.
 - No copper, via, component, or mask feature may violate outlines, cutouts, fingers, contacts, antennas, mounting, or enclosure keepouts.
 - Check a new through-via on every layer it traverses; verify it keeps its net after save and after any zone refill.
 - After local edits refill only the affected zones; a global refill can change connectivity under rule/setting drift.
 
 ## 7. Verify connectivity, zones, DRC
 
-- Inspect every raw unconnected item; treat signal and power ones as real until proven otherwise. Zero pad-opens is insufficient while track/track, track/via, or zone/plane pieces remain separated.
+- Inspect every raw unconnected item; treat signal and power ones as real until proven otherwise. Before the GND pour, unconnected GND pads are expected ("awaiting pour"); after it, each one is a real open. Zero pad-opens is insufficient while track/track, track/via, or zone/plane pieces remain separated.
 - Prove every rail/GND pad reaches its network. Same net name, overlapping fill, or zero pad-opens is not proof. Connectivity is layer-aware; a declared zone is not a filled zone.
 - Compare DRC on stored fills against `kicad-cli pcb drc --refill-zones` (no `--save-board`); a difference means stale fills.
 - Same-net zone fragments are real opens until each is proven to reach the canonical rail (blanket stitches or island deletion are not proof).

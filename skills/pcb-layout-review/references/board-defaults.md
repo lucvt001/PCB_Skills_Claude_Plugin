@@ -23,7 +23,18 @@ Project-wide defaults set by the user. Read in full at session start, after `gen
 
 ## 3. Trace width
 
-Width ladder for every trace **except** impedance-controlled nets (their width comes from the impedance calculator):
+### Signal traces: constant width, no necking
+
+Every trace that doesn't carry supply or load current (digital, analog, control, sense, enable, ...):
+
+- **One width end to end, on every layer; never necked or widened along the run.** A width change is an impedance step that reflects the signal.
+- **Default 0.254 mm.** A different width only if the same width holds for the whole run. UART/I2C/SPI (`rules/digital-buses.md`) and analog (`rules/analog-and-adc.md`) are fixed at 0.254 mm.
+- If 0.254 mm can't enter a fine-pitch pad, stop and ask the user; don't neck silently.
+- Impedance-controlled nets: width from the impedance calculator, also constant.
+
+### Power-carrying traces: width ladder with necking
+
+Supply rails and anything carrying load current:
 
 1. **0.762 mm wherever it fits**, including short hops between neighbouring components and especially long traces on the bottom layer.
 2. If 0.762 mm doesn't fit, try **0.508 mm**.
@@ -60,6 +71,14 @@ Width ladder for every trace **except** impedance-controlled nets (their width c
 - **Few vertices:** draw each pour outline with as few vertices as possible (rectangles and simple polygons) so a human can edit it easily. Let the fill clearance shape the copper; don't trace around obstacles by hand.
 - **High current (> 1 A): large pours.** Prefer **one zone on both F.Cu and B.Cu** (same outline, both layers ticked) where possible, so vias sit on the shared perimeter for both pours.
 - Any pour spanning several layers is **one** zone with multiple layers ticked.
+
+### GND pads: left for the pour
+
+- Every layer ends with GND poured over the remaining area, so **GND pads are not routed**: no trace from a GND pad to a GND via or to another GND pad.
+- Until the GND pour is applied, **leave GND pads unrouted**. Their unconnected items in DRC are expected; list them as "GND, awaiting pour", not as defects.
+- While placing and routing, leave room for the pour to reach every GND pad (don't wall a GND pad in with signal or power copper).
+- After the pour, every GND pad must be connected by it (`general-rules.md` section 7). If one isn't, make room for the pour (move a track or part). Use a short trace from the pad into the pour only as a last resort, after asking the user.
+- Vias inside a GND pad (exposed/thermal pads, section 5) and GND stitching vias in the pour are still placed; they're vias, not traces.
 
 ## 7. Silkscreen text
 

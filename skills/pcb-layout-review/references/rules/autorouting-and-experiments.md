@@ -6,7 +6,7 @@
 ## Before
 
 - Freeze the input state and record its hash; use named candidate states and paired project files.
-- Placement is frozen first (`general-rules.md` section 4).
+- Placement is set first (`general-rules.md` section 4); a placement change makes a new input state with its own hash.
 - Autorouter: measure the input size first.
 
 ## During
